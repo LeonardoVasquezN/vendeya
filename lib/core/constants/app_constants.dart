@@ -11,6 +11,8 @@ class Tablas {
 
   static const empresas = 'empresas';
   static const perfiles = 'perfiles';
+  static const productos = 'productos';
+  static const clientes = 'clientes';
 }
 
 class AppRadios {

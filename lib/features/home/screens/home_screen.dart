@@ -6,7 +6,10 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../auth/repositories/auth_repository.dart';
 import '../../empresa/models/empresa.dart';
+import '../../clientes/screens/clientes_screen.dart';
 import '../../empresa/repositories/empresa_repository.dart';
+import '../../productos/screens/productos_screen.dart';
+import '../widgets/modulo_tile.dart';
 
 /// Pantalla provisional: muestra la empresa del usuario y permite salir.
 class HomeScreen extends StatefulWidget {
@@ -96,6 +99,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
               ),
+              ModuloTile(
+                icono: LucideIcons.package,
+                titulo: 'Productos',
+                descripcion: 'Catálogo y precios',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const ProductosScreen())),
+              ),
+              const SizedBox(height: 12),
+              ModuloTile(
+                icono: LucideIcons.users,
+                titulo: 'Clientes',
+                descripcion: 'Documentos y contacto',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const ClientesScreen())),
+              ),
+              const SizedBox(height: 24),
               OutlinedButton.icon(
                 onPressed: _saliendo ? null : _salir,
                 icon: const Icon(LucideIcons.logOut, size: 20),
