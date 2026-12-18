@@ -15,6 +15,9 @@ class VentaHistorial {
     required this.estado,
     required this.fechaEmision,
     this.estadoSunat,
+    this.lucodeHash,
+    this.lucodeEnlacePdf,
+    this.mensajeSunat,
     this.cliente,
   });
 
@@ -30,6 +33,14 @@ class VentaHistorial {
   /// `PENDIENTE`, `ACEPTADA`, `RECHAZADA`, `ERROR` o null (notas de venta).
   final String? estadoSunat;
 
+  /// Hash y PDF devueltos por Lucode (columnas `lucode_*`).
+  final String? lucodeHash;
+  final String? lucodeEnlacePdf;
+
+  /// Mensaje de `lucode_respuesta` (solo ese campo; el JSON completo con
+  /// xml/cdr es pesado y no se descarga en el listado).
+  final String? mensajeSunat;
+
   /// Fecha real guardada en la BD, en hora local.
   final DateTime fechaEmision;
 
@@ -39,6 +50,8 @@ class VentaHistorial {
   /// Columnas a pedir a `ventas` (incluye el cliente embebido).
   static const columnas = 'id, tipo_comprobante, correlativo_completo, '
       'forma_pago, total, estado, estado_sunat, fecha_emision, '
+      'lucode_hash, lucode_enlace_pdf, '
+      'mensaje_sunat:lucode_respuesta->>mensaje, '
       'clientes(id, tipo_documento, numero_documento, nombre, telefono)';
 
   bool get anulada => estado == 'ANULADA';
@@ -60,6 +73,15 @@ class VentaHistorial {
     }
   }
 
+  /// Boleta/factura: se envía a SUNAT (las notas de venta no).
+  bool get esElectronico => tipo != TipoComprobante.notaVenta;
+
+  /// Se puede enviar o reintentar a SUNAT.
+  bool get puedeEnviarSunat =>
+      esElectronico &&
+      !anulada &&
+      (estadoSunat == 'PENDIENTE' || estadoSunat == 'ERROR');
+
   VentaHistorial conEstado(String nuevoEstado) => VentaHistorial(
         id: id,
         tipo: tipo,
@@ -68,6 +90,31 @@ class VentaHistorial {
         total: total,
         estado: nuevoEstado,
         estadoSunat: estadoSunat,
+        lucodeHash: lucodeHash,
+        lucodeEnlacePdf: lucodeEnlacePdf,
+        mensajeSunat: mensajeSunat,
+        fechaEmision: fechaEmision,
+        cliente: cliente,
+      );
+
+  /// Copia con el resultado de un envío a SUNAT.
+  VentaHistorial conSunat(
+    String nuevoEstadoSunat, {
+    String? hash,
+    String? enlacePdf,
+    String? mensaje,
+  }) =>
+      VentaHistorial(
+        id: id,
+        tipo: tipo,
+        correlativo: correlativo,
+        formaPago: formaPago,
+        total: total,
+        estado: estado,
+        estadoSunat: nuevoEstadoSunat,
+        lucodeHash: hash,
+        lucodeEnlacePdf: enlacePdf,
+        mensajeSunat: mensaje,
         fechaEmision: fechaEmision,
         cliente: cliente,
       );
@@ -85,6 +132,9 @@ class VentaHistorial {
       total: (m['total'] as num).toDouble(),
       estado: m['estado'] as String,
       estadoSunat: m['estado_sunat'] as String?,
+      lucodeHash: m['lucode_hash'] as String?,
+      lucodeEnlacePdf: m['lucode_enlace_pdf'] as String?,
+      mensajeSunat: m['mensaje_sunat'] as String?,
       fechaEmision: DateTime.parse(m['fecha_emision'] as String).toLocal(),
       cliente: c is Map ? Cliente.desdeMapa(Map<String, dynamic>.from(c)) : null,
     );

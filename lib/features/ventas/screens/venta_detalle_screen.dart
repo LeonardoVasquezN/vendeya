@@ -12,6 +12,7 @@ import '../../impresion/screens/configurar_impresora_screen.dart';
 import '../../impresion/services/impresora_service.dart';
 import '../models/venta_historial.dart';
 import '../repositories/historial_repository.dart';
+import '../services/facturacion_service.dart';
 import '../widgets/badge_estado.dart';
 import '../widgets/estilos_pos.dart';
 
@@ -35,6 +36,7 @@ class VentaDetalleScreen extends StatefulWidget {
 class _VentaDetalleScreenState extends State<VentaDetalleScreen> {
   final _repo = HistorialRepository();
   final _empresas = EmpresaRepository();
+  final _facturacion = FacturacionService();
 
   late VentaHistorial _venta = widget.venta;
   Empresa? _empresa;
@@ -43,6 +45,7 @@ class _VentaDetalleScreenState extends State<VentaDetalleScreen> {
   bool _cargando = true;
   bool _imprimiendo = false;
   bool _anulando = false;
+  bool _enviandoSunat = false;
 
   @override
   void initState() {
@@ -94,6 +97,8 @@ class _VentaDetalleScreenState extends State<VentaDetalleScreen> {
       total: v.total,
       formaPago: v.formaPago,
       cliente: v.cliente,
+      // Solo comprobantes ya aceptados llevan hash en el pie.
+      hashSunat: v.estadoSunat == 'ACEPTADA' ? v.lucodeHash : null,
       items: [
         for (final i in items)
           TicketItem(
@@ -122,6 +127,32 @@ class _VentaDetalleScreenState extends State<VentaDetalleScreen> {
       }
     }
     if (mounted) setState(() => _imprimiendo = false);
+  }
+
+  /// Envía o reintenta a SUNAT. No toca la venta ni su correlativo.
+  Future<void> _enviarSunat() async {
+    if (_enviandoSunat || !_venta.puedeEnviarSunat) return;
+    setState(() => _enviandoSunat = true);
+    try {
+      final r = await _facturacion.emitir(_venta.id);
+      final actualizada = _venta.conSunat(
+        r.estadoSunat,
+        hash: r.hash,
+        enlacePdf: r.enlacePdf,
+        mensaje: r.mensaje,
+      );
+      widget.onActualizada(actualizada);
+      if (!mounted) return;
+      setState(() => _venta = actualizada);
+      _aviso(
+        r.aceptada
+            ? '${actualizada.correlativo} aceptada por SUNAT.'
+            : (r.mensaje ?? 'SUNAT: ${r.estadoSunat}'),
+      );
+    } on AppException catch (e) {
+      if (mounted) _aviso(e.mensaje);
+    }
+    if (mounted) setState(() => _enviandoSunat = false);
   }
 
   Future<void> _anular() async {
@@ -218,6 +249,13 @@ class _VentaDetalleScreenState extends State<VentaDetalleScreen> {
               _Dato('Pago', v.formaPago.etiqueta),
               _Dato('Estado', v.estado),
               if (v.estadoSunat != null) _Dato('Estado SUNAT', v.estadoSunat!),
+              if (v.esElectronico &&
+                  (v.estadoSunat == 'ACEPTADA' || v.estadoSunat == 'RECHAZADA')) ...[
+                if (v.lucodeHash?.isNotEmpty ?? false)
+                  _Dato('Hash', v.lucodeHash!),
+                if (v.mensajeSunat?.isNotEmpty ?? false)
+                  _Dato('Mensaje', v.mensajeSunat!),
+              ],
               const SizedBox(height: 16),
               const Divider(height: 1, color: AppColors.borde),
               for (final i in items) _LineaItem(item: i),
@@ -255,6 +293,23 @@ class _VentaDetalleScreenState extends State<VentaDetalleScreen> {
                     label: const Text('Reimprimir ticket'),
                   ),
                 ),
+                if (v.puedeEnviarSunat) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      onPressed: _enviandoSunat ? null : _enviarSunat,
+                      icon: _enviandoSunat
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(LucideIcons.send, size: 20),
+                      label: const Text('Enviar / Reintentar SUNAT'),
+                    ),
+                  ),
+                ],
                 ..._accionAnular(),
               ],
             ),

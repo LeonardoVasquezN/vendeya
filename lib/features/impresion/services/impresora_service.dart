@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../clientes/models/cliente.dart';
+import '../../ventas/models/tipos_venta.dart';
 import '../models/ticket_venta.dart';
 
 /// Ancho de papel soportado por la PT-280.
@@ -311,6 +312,16 @@ class ImpresoraService {
     );
     texto(_dosColumnas('Pago:', t.formaPago.etiqueta, n));
     texto('-' * n);
+
+    // Pie SUNAT: solo si existe el hash (nunca en notas de venta).
+    final hash = t.hashSunat?.trim();
+    if (t.tipo != TipoComprobante.notaVenta && hash != null && hash.isNotEmpty) {
+      texto('Hash:', estilo: centro);
+      for (final l in _envolver(hash, n)) {
+        texto(l, estilo: centro);
+      }
+      texto('-' * n);
+    }
 
     texto('Gracias por su compra', estilo: centro);
     out

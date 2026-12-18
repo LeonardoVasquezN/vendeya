@@ -31,6 +31,7 @@ class TicketVenta {
     required this.total,
     required this.formaPago,
     this.cliente,
+    this.hashSunat,
   });
 
   final Empresa empresa;
@@ -43,6 +44,23 @@ class TicketVenta {
 
   /// null = público general (no se imprime).
   final Cliente? cliente;
+
+  /// `lucode_hash` del comprobante electrónico; null = no se imprime
+  /// (notas de venta o boletas aún no aceptadas).
+  final String? hashSunat;
+
+  /// Copia del ticket con el hash SUNAT (para reimprimir tras emitir).
+  TicketVenta conHash(String? hash) => TicketVenta(
+        empresa: empresa,
+        tipo: tipo,
+        correlativo: correlativo,
+        fecha: fecha,
+        items: items,
+        total: total,
+        formaPago: formaPago,
+        cliente: cliente,
+        hashSunat: hash,
+      );
 
   /// Arma el ticket desde el resultado de la venta y el carrito vigente.
   factory TicketVenta.desdeVenta({
