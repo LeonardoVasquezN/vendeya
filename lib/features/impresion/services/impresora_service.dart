@@ -267,8 +267,10 @@ class ImpresoraService {
     texto('-' * n);
     texto('RESUMEN DE CAJA', estilo: centro.copyWith(bold: true));
     texto(_fecha(r.fecha), estilo: centro);
-    texto('Impreso: ${_fecha(DateTime.now())} ${_hora(DateTime.now())}',
-        estilo: centro);
+    texto(
+      'Impreso: ${_fecha(DateTime.now())} ${_hora(DateTime.now())}',
+      estilo: centro,
+    );
     texto('-' * n);
 
     out.addAll(
@@ -297,6 +299,9 @@ class ImpresoraService {
     }
     if (r.sunatConError > 0) {
       texto(_dosColumnas('SUNAT con error', '${r.sunatConError}', n));
+    }
+    if (r.sunatRechazadas > 0) {
+      texto(_dosColumnas('SUNAT rechazadas', '${r.sunatRechazadas}', n));
     }
     texto(_dosColumnas('Anuladas (no suman)', '${r.anuladas}', n));
     texto('-' * n);
@@ -382,7 +387,9 @@ class ImpresoraService {
 
     // Pie SUNAT: solo si existe el hash (nunca en notas de venta).
     final hash = t.hashSunat?.trim();
-    if (t.tipo != TipoComprobante.notaVenta && hash != null && hash.isNotEmpty) {
+    if (t.tipo != TipoComprobante.notaVenta &&
+        hash != null &&
+        hash.isNotEmpty) {
       texto('Hash:', estilo: centro);
       for (final l in _envolver(hash, n)) {
         texto(l, estilo: centro);

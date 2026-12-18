@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formato.dart';
@@ -7,8 +8,10 @@ import '../../../core/widgets/estado_mensaje.dart';
 import '../../ventas/models/tipos_venta.dart';
 import '../controllers/caja_controller.dart';
 import '../models/resumen_caja.dart';
+import '../widgets/panel_turno.dart';
 
-/// Resumen de caja de un día: total, desglose por pago y por comprobante.
+/// Resumen de caja de un día: turno de caja, total, desglose por pago y por
+/// comprobante.
 class CajaScreen extends StatefulWidget {
   const CajaScreen({super.key});
 
@@ -50,10 +53,16 @@ class _CajaScreenState extends State<CajaScreen> {
     );
   }
 
+  Future<void> _compartir() async {
+    final texto = _c.textoReporte();
+    if (texto == null) return;
+    await SharePlus.instance.share(ShareParams(text: texto));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Resumen de caja')),
+      appBar: AppBar(title: const Text('Caja')),
       body: ListenableBuilder(
         listenable: _c,
         builder: (context, _) => Column(
@@ -71,12 +80,26 @@ class _CajaScreenState extends State<CajaScreen> {
           return SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: OutlinedButton.icon(
-                onPressed: _c.imprimiendo ? null : _imprimir,
-                icon: const Icon(LucideIcons.printer, size: 20),
-                label: Text(
-                  _c.imprimiendo ? 'Imprimiendo...' : 'Imprimir resumen',
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _c.imprimiendo ? null : _imprimir,
+                      icon: const Icon(LucideIcons.printer, size: 20),
+                      label: Text(
+                        _c.imprimiendo ? 'Imprimiendo...' : 'Imprimir',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _compartir,
+                      icon: const Icon(LucideIcons.share2, size: 20),
+                      label: const Text('Compartir reporte'),
+                    ),
+                  ),
+                ],
               ),
             ),
           );
@@ -86,76 +109,89 @@ class _CajaScreenState extends State<CajaScreen> {
   }
 
   Widget _cuerpo() {
-    if (_c.cargando && _c.resumen == null) {
+    if (_c.cargando && _c.resumen == null && _c.turno == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_c.error != null) {
-      return EstadoMensaje(
-        icono: LucideIcons.circleAlert,
-        color: AppColors.error,
-        mensaje: _c.error!,
-        accionTexto: 'Reintentar',
-        accionIcono: LucideIcons.refreshCw,
-        onAccion: _c.cargar,
-      );
-    }
     final r = _c.resumen;
-    if (r == null) return const SizedBox.shrink();
     return RefreshIndicator(
       onRefresh: _c.cargar,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          _Total(resumen: r),
-          if (r.sinVentas)
-            const Padding(
-              padding: EdgeInsets.only(top: 32),
-              child: EstadoMensaje(
-                icono: LucideIcons.receipt,
-                mensaje: 'No hay ventas en esta fecha.',
-              ),
+          PanelTurno(controller: _c),
+          const SizedBox(height: 24),
+          if (_c.error != null)
+            EstadoMensaje(
+              icono: LucideIcons.circleAlert,
+              color: AppColors.error,
+              mensaje: _c.error!,
+              accionTexto: 'Reintentar',
+              accionIcono: LucideIcons.refreshCw,
+              onAccion: _c.cargar,
             )
-          else ...[
-            const SizedBox(height: 24),
-            _Seccion(
-              titulo: 'Forma de pago',
-              filas: [
-                for (final p in FormaPago.values)
-                  if (r.porPago[p] != null)
-                    _Fila(p.etiqueta, Formato.moneda(r.porPago[p]!)),
-              ],
-            ),
-            const SizedBox(height: 24),
-            _Seccion(
-              titulo: 'Comprobantes',
-              filas: [
-                for (final t in TipoComprobante.values)
-                  if (r.cantidadPorTipo[t] != null)
-                    _Fila(t.etiqueta, '${r.cantidadPorTipo[t]}'),
-                _Fila('Anuladas (no suman)', '${r.anuladas}'),
-              ],
-            ),
-            if (r.sunatPendientes > 0 || r.sunatConError > 0) ...[
-              const SizedBox(height: 24),
-              _Seccion(
-                titulo: 'SUNAT por revisar',
-                filas: [
-                  if (r.sunatPendientes > 0)
-                    _Fila('Pendientes', '${r.sunatPendientes}'),
-                  if (r.sunatConError > 0)
-                    _Fila(
-                      'Con error',
-                      '${r.sunatConError}',
-                      color: AppColors.error,
-                    ),
-                ],
-              ),
-            ],
-          ],
+          else if (r != null)
+            ..._resumen(r),
         ],
       ),
     );
+  }
+
+  List<Widget> _resumen(ResumenCaja r) {
+    return [
+      _Total(resumen: r),
+      if (r.sinVentas)
+        const Padding(
+          padding: EdgeInsets.only(top: 32),
+          child: EstadoMensaje(
+            icono: LucideIcons.receipt,
+            mensaje: 'No hay ventas en esta fecha.',
+          ),
+        )
+      else ...[
+        const SizedBox(height: 24),
+        _Seccion(
+          titulo: 'Forma de pago',
+          filas: [
+            for (final p in FormaPago.values)
+              if (r.porPago[p] != null)
+                _Fila(p.etiqueta, Formato.moneda(r.porPago[p]!)),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _Seccion(
+          titulo: 'Comprobantes',
+          filas: [
+            for (final t in TipoComprobante.values)
+              if (r.cantidadPorTipo[t] != null)
+                _Fila(t.etiqueta, '${r.cantidadPorTipo[t]}'),
+            _Fila('Anuladas (no suman)', '${r.anuladas}'),
+          ],
+        ),
+        if (r.haySunatPorRevisar) ...[
+          const SizedBox(height: 24),
+          _Seccion(
+            titulo: 'SUNAT por revisar',
+            filas: [
+              if (r.sunatPendientes > 0)
+                _Fila('Pendientes', '${r.sunatPendientes}'),
+              if (r.sunatConError > 0)
+                _Fila(
+                  'Con error',
+                  '${r.sunatConError}',
+                  color: AppColors.error,
+                ),
+              if (r.sunatRechazadas > 0)
+                _Fila(
+                  'Rechazadas',
+                  '${r.sunatRechazadas}',
+                  color: AppColors.error,
+                ),
+            ],
+          ),
+        ],
+      ],
+    ];
   }
 }
 

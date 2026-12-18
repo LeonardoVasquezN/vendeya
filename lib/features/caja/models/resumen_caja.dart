@@ -12,6 +12,7 @@ class ResumenCaja {
     required this.anuladas,
     required this.sunatPendientes,
     required this.sunatConError,
+    required this.sunatRechazadas,
   });
 
   /// Día consultado (medianoche local).
@@ -27,6 +28,12 @@ class ResumenCaja {
 
   /// Boletas/facturas emitidas con `estado_sunat = ERROR`.
   final int sunatConError;
+
+  /// Boletas/facturas emitidas con `estado_sunat = RECHAZADA`.
+  final int sunatRechazadas;
+
+  bool get haySunatPorRevisar =>
+      sunatPendientes > 0 || sunatConError > 0 || sunatRechazadas > 0;
 
   bool get sinVentas => cantidadVentas == 0 && anuladas == 0;
 }

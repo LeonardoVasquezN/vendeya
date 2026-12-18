@@ -140,7 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ModuloTile(
                   icono: LucideIcons.wallet,
                   titulo: 'Caja',
-                  descripcion: 'Resumen del día por pago y comprobante',
+                  descripcion: 'Turno, resumen del día y reporte',
                   onTap: () => Navigator.of(
                     context,
                   ).push(MaterialPageRoute(builder: (_) => const CajaScreen())),

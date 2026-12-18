@@ -49,6 +49,7 @@ class CajaRepository {
     var anuladas = 0;
     var pendientes = 0;
     var conError = 0;
+    var rechazadas = 0;
     final pagoCent = <FormaPago, int>{};
     final porTipo = <TipoComprobante, int>{};
 
@@ -72,6 +73,7 @@ class CajaRepository {
           if (t != TipoComprobante.notaVenta) {
             if (f['estado_sunat'] == 'PENDIENTE') pendientes++;
             if (f['estado_sunat'] == 'ERROR') conError++;
+            if (f['estado_sunat'] == 'RECHAZADA') rechazadas++;
           }
         }
       }
@@ -86,6 +88,7 @@ class CajaRepository {
       anuladas: anuladas,
       sunatPendientes: pendientes,
       sunatConError: conError,
+      sunatRechazadas: rechazadas,
     );
   }
 }

@@ -89,6 +89,31 @@ class EmpresaRepository {
     }
   }
 
+  /// Edita solo `activo` y `ultimo_correlativo` de una serie de la empresa
+  /// (únicas columnas con permiso de UPDATE para el cliente).
+  Future<SerieComprobante> actualizarSerie({
+    required String empresaId,
+    required SerieComprobante serie,
+    required bool activa,
+    required int ultimoCorrelativo,
+  }) async {
+    try {
+      final filas = await _db
+          .from(Tablas.seriesComprobante)
+          .update({'activo': activa, 'ultimo_correlativo': ultimoCorrelativo})
+          .eq('empresa_id', empresaId)
+          .eq('tipo_comprobante', serie.tipo)
+          .eq('serie', serie.serie)
+          .select('tipo_comprobante, serie, ultimo_correlativo, activo');
+      if (filas.isEmpty) {
+        throw const AppException('No se pudo actualizar la serie.');
+      }
+      return SerieComprobante.desdeMapa(Map<String, dynamic>.from(filas.first));
+    } catch (e) {
+      throw AppException.desde(e);
+    }
+  }
+
   String? _nulaSiVacio(String? s) {
     final v = s?.trim();
     return (v == null || v.isEmpty) ? null : v;
