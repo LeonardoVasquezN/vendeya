@@ -9,6 +9,7 @@ import '../../empresa/models/empresa.dart';
 import '../../clientes/screens/clientes_screen.dart';
 import '../../empresa/repositories/empresa_repository.dart';
 import '../../productos/screens/productos_screen.dart';
+import '../../ventas/screens/pos_screen.dart';
 import '../widgets/modulo_tile.dart';
 
 /// Pantalla provisional: muestra la empresa del usuario y permite salir.
@@ -99,6 +100,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
               ),
+              ModuloTile(
+                icono: LucideIcons.shoppingCart,
+                titulo: 'Nueva venta',
+                descripcion: 'Cobrar con el POS',
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const PosScreen())),
+              ),
+              const SizedBox(height: 12),
               ModuloTile(
                 icono: LucideIcons.package,
                 titulo: 'Productos',

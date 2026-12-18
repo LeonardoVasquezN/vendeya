@@ -1,0 +1,200 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../core/errors/app_exception.dart';
+import '../../clientes/models/cliente.dart';
+import '../../productos/models/producto.dart';
+import '../../productos/repositories/producto_repository.dart';
+import '../models/item_carrito.dart';
+import '../models/tipos_venta.dart';
+import '../models/venta_registrada.dart';
+import '../repositories/venta_repository.dart';
+
+/// Estado y reglas de la pantalla POS (sin lógica de negocio en widgets).
+class VentaController extends ChangeNotifier {
+  VentaController({ProductoRepository? productos, VentaRepository? ventas})
+      : _productosRepo = productos ?? ProductoRepository(),
+        _ventasRepo = ventas ?? VentaRepository();
+
+  final ProductoRepository _productosRepo;
+  final VentaRepository _ventasRepo;
+
+  // Catálogo
+  List<Producto> _productos = [];
+  bool cargando = true;
+  String? errorCarga;
+  String _consulta = '';
+
+  // Venta en curso
+  final List<ItemCarrito> items = [];
+  Cliente? cliente; // null = clientes varios / sin cliente
+  TipoComprobante tipo = TipoComprobante.notaVenta;
+  FormaPago formaPago = FormaPago.efectivo;
+  List<TipoComprobante> tiposDisponibles = TipoComprobante.values;
+
+  // Guardado idempotente
+  String? _clave;
+  bool procesando = false;
+  String? errorCobro;
+  VentaRegistrada? resultado;
+
+  Future<void> iniciar() async {
+    cargando = true;
+    errorCarga = null;
+    notifyListeners();
+    try {
+      final r = await Future.wait([
+        _productosRepo.listar(),
+        _ventasRepo.comprobantesHabilitados(),
+      ]);
+      _productos = (r[0] as List<Producto>).where((p) => p.activo).toList()
+        ..sort((a, b) =>
+            a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()));
+      final hab = r[1] as ComprobantesHabilitados;
+      if (hab.tipos.isNotEmpty) {
+        tiposDisponibles = hab.tipos;
+        if (!tiposDisponibles.contains(tipo)) tipo = tiposDisponibles.first;
+      }
+    } on AppException catch (e) {
+      errorCarga = e.mensaje;
+    }
+    cargando = false;
+    notifyListeners();
+  }
+
+  // ---- Búsqueda ----
+  void buscar(String q) {
+    _consulta = q.trim().toLowerCase();
+    notifyListeners();
+  }
+
+  bool get buscando => _consulta.isNotEmpty;
+
+  List<Producto> get resultados => _productos
+      .where((p) => p.nombre.toLowerCase().contains(_consulta))
+      .toList();
+
+  int cantidadEnCarrito(Producto p) {
+    for (final i in items) {
+      if (i.producto.id == p.id) return i.cantidad;
+    }
+    return 0;
+  }
+
+  // ---- Carrito (todo cambio invalida la clave pendiente) ----
+  void _cambio() {
+    _clave = null;
+    errorCobro = null;
+    notifyListeners();
+  }
+
+  void agregar(Producto p) {
+    if (procesando) return;
+    final existentes = items.where((e) => e.producto.id == p.id);
+    if (existentes.isEmpty) {
+      items.add(ItemCarrito(producto: p));
+    } else if (existentes.first.cantidad < 9999) {
+      existentes.first.cantidad++;
+    }
+    _cambio();
+  }
+
+  void cambiarCantidad(ItemCarrito item, int delta) {
+    if (procesando) return;
+    final n = item.cantidad + delta;
+    if (n <= 0) {
+      items.remove(item);
+    } else if (n <= 9999) {
+      item.cantidad = n;
+    }
+    _cambio();
+  }
+
+  void quitar(ItemCarrito item) {
+    if (procesando) return;
+    items.remove(item);
+    _cambio();
+  }
+
+  void cambiarPrecio(ItemCarrito item, double precio) {
+    if (procesando) return;
+    item.precioUnitario = redondear2(precio);
+    _cambio();
+  }
+
+  void elegirCliente(Cliente? c) {
+    if (procesando) return;
+    cliente = c;
+    _cambio();
+  }
+
+  void elegirTipo(TipoComprobante t) {
+    if (procesando) return;
+    tipo = t;
+    _cambio();
+  }
+
+  void elegirPago(FormaPago f) {
+    if (procesando) return;
+    formaPago = f;
+    _cambio();
+  }
+
+  double get total =>
+      redondear2(items.fold<double>(0, (s, i) => s + i.subtotal));
+
+  int get unidades => items.fold<int>(0, (s, i) => s + i.cantidad);
+
+  /// Motivo por el que no se puede cobrar (null si es válido).
+  String? get motivoBloqueo {
+    if (items.isEmpty) return 'Agrega al menos un producto';
+    if (tipo == TipoComprobante.factura &&
+        cliente?.tipoDocumento != TipoDocumento.ruc) {
+      return 'La factura requiere un cliente con RUC';
+    }
+    for (final i in items) {
+      if (i.precioUnitario < 0 || i.cantidad <= 0) {
+        return 'Revisa cantidades y precios';
+      }
+    }
+    return null;
+  }
+
+  bool get puedeCobrar => !procesando && motivoBloqueo == null;
+
+  /// Cobra. Reutiliza la misma clave en reintentos mientras el carrito no
+  /// cambie; si falla, conserva el carrito y la clave.
+  Future<void> cobrar() async {
+    if (!puedeCobrar) return;
+    procesando = true;
+    errorCobro = null;
+    final clave = _clave ??= VentaRepository.generarClave();
+    notifyListeners();
+    try {
+      resultado = await _ventasRepo.registrar(
+        claveIdempotencia: clave,
+        tipo: tipo,
+        formaPago: formaPago,
+        clienteId: cliente?.id,
+        items: List.of(items),
+      );
+      _clave = null;
+    } on AppException catch (e) {
+      errorCobro = e.mensaje;
+      // Error de negocio: se corregirá la venta, la clave ya no aplica.
+      if (e is! ErrorReintentable) _clave = null;
+    }
+    procesando = false;
+    notifyListeners();
+  }
+
+  /// Limpia todo para una nueva venta (nueva clave).
+  void nuevaVenta() {
+    items.clear();
+    cliente = null;
+    formaPago = FormaPago.efectivo;
+    _clave = null;
+    errorCobro = null;
+    resultado = null;
+    notifyListeners();
+  }
+}
