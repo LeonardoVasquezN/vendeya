@@ -26,6 +26,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
   late TipoDocumento _tipo =
       widget.cliente?.tipoDocumento ?? TipoDocumento.dni;
   bool _guardando = false;
+  bool _consultando = false;
 
   bool get _edita => widget.cliente != null;
   bool get _requiereDoc => _tipo != TipoDocumento.sinDoc;
@@ -44,6 +45,37 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
       if (tipo == TipoDocumento.sinDoc) _documento.clear();
     });
   }
+
+  /// Consulta el documento y autocompleta el nombre. Si falla, el usuario
+  /// puede escribir los datos a mano.
+  Future<void> _consultar() async {
+    if (_consultando || !_requiereDoc) return;
+    final doc = _documento.text.trim();
+    final largo = _tipo == TipoDocumento.dni ? 8 : 11;
+    if (doc.length != largo) {
+      _aviso('Ingresa los $largo dígitos del ${_tipo.valor} para consultar.');
+      return;
+    }
+    final tipo = _tipo;
+    setState(() => _consultando = true);
+    try {
+      final r = await _repo.consultarDocumento(
+          tipo: tipo.valor, documento: doc);
+      if (!mounted || tipo != _tipo || _documento.text.trim() != doc) return;
+      setState(() {
+        _nombre.text = r.nombre;
+        _consultando = false;
+      });
+    } on AppException catch (e) {
+      if (!mounted) return;
+      setState(() => _consultando = false);
+      _aviso('${e.mensaje} Puedes escribir los datos manualmente.');
+    }
+  }
+
+  void _aviso(String texto) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(texto)));
 
   Future<void> _guardar() async {
     if (_guardando || !_form.currentState!.validate()) return;
@@ -102,6 +134,21 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                   decoration: InputDecoration(
                     labelText: 'N.º de ${_tipo.valor}',
                     counterText: '',
+                    suffixIcon: _consultando
+                        ? const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2.5),
+                            ),
+                          )
+                        : IconButton(
+                            tooltip: 'Consultar ${_tipo.valor}',
+                            icon: const Icon(Icons.search),
+                            onPressed: _consultar,
+                          ),
                   ),
                   validator: (v) => Validadores.documento(_tipo.valor, v),
                 ),

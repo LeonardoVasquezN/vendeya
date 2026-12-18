@@ -7,7 +7,6 @@ import '../../../core/widgets/estado_mensaje.dart';
 import '../models/empresa.dart';
 import '../models/serie_comprobante.dart';
 import '../repositories/empresa_repository.dart';
-import '../widgets/editor_serie_sheet.dart';
 
 /// Datos de la empresa (editables: razón social, nombre comercial y
 /// dirección) y series de comprobantes en solo lectura.
@@ -106,30 +105,6 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
     }
   }
 
-  Future<void> _editarSerie(SerieComprobante serie) async {
-    final empresa = _empresa;
-    if (empresa == null) return;
-    final nueva = await mostrarEditorSerie(
-      context,
-      serie: serie,
-      guardar: (activa, ultimo) => _repo.actualizarSerie(
-        empresaId: empresa.id,
-        serie: serie,
-        activa: activa,
-        ultimoCorrelativo: ultimo,
-      ),
-    );
-    if (nueva == null || !mounted) return;
-    setState(() {
-      _series = [
-        for (final s in _series)
-          (s.tipo == serie.tipo && s.serie == serie.serie) ? nueva : s,
-      ];
-    });
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Serie actualizada.')));
-  }
-
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -210,7 +185,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
           Text('Series de comprobantes', style: tema.titleMedium),
           const SizedBox(height: 4),
           Text(
-            'Toca una serie para activarla o ajustar su último correlativo.',
+            'Numeración actual de tus comprobantes (solo lectura).',
             style: tema.bodySmall,
           ),
           const SizedBox(height: 8),
@@ -226,7 +201,7 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
             )
           else
             for (final s in _series) ...[
-              _SerieTile(serie: s, onEditar: () => _editarSerie(s)),
+              _SerieTile(serie: s),
               const Divider(height: 1, color: AppColors.borde),
             ],
         ],
@@ -236,56 +211,46 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
 }
 
 class _SerieTile extends StatelessWidget {
-  const _SerieTile({required this.serie, required this.onEditar});
+  const _SerieTile({required this.serie});
 
   final SerieComprobante serie;
-  final VoidCallback onEditar;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context).textTheme;
-    return InkWell(
-      onTap: onEditar,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(serie.etiquetaTipo, style: tema.bodyLarge),
-                  Text(
-                    'Serie ${serie.serie} · ${serie.activa ? 'Activa' : 'Inactiva'}',
-                    style: tema.bodySmall?.copyWith(
-                      color: serie.activa
-                          ? AppColors.textoSecundario
-                          : AppColors.error,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Último', style: tema.bodySmall),
+                Text(serie.etiquetaTipo, style: tema.bodyLarge),
                 Text(
-                  serie.ultimoCorrelativo.toString().padLeft(6, '0'),
-                  style: tema.bodyLarge?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  'Serie ${serie.serie} · ${serie.activa ? 'Activa' : 'Inactiva'}',
+                  style: tema.bodySmall?.copyWith(
+                    color: serie.activa
+                        ? AppColors.textoSecundario
+                        : AppColors.error,
                   ),
                 ),
               ],
             ),
-            const SizedBox(width: 8),
-            const Icon(
-              LucideIcons.pencil,
-              size: 18,
-              color: AppColors.textoSecundario,
-            ),
-          ],
-        ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('Último', style: tema.bodySmall),
+              Text(
+                serie.ultimoCorrelativo.toString().padLeft(6, '0'),
+                style: tema.bodyLarge?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

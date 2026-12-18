@@ -36,6 +36,34 @@ class ClienteRepository {
     }
   }
 
+  /// Consulta DNI/RUC vía la Edge Function `consultar-documento` (el token
+  /// de APISUNAT vive solo en el servidor). Devuelve nombre y dirección
+  /// (esta última puede venir vacía).
+  Future<({String nombre, String direccion})> consultarDocumento({
+    required String tipo,
+    required String documento,
+  }) async {
+    try {
+      final r = await _db.functions.invoke(
+        'consultar-documento',
+        body: {'tipo': tipo, 'documento': documento},
+      );
+      final d = r.data;
+      final nombre = d is Map ? (d['nombre'] as String?)?.trim() : null;
+      if (nombre == null || nombre.isEmpty) {
+        throw const AppException('Respuesta inesperada del servidor.');
+      }
+      final direccion = (d as Map)['direccion'] as String? ?? '';
+      return (nombre: nombre, direccion: direccion.trim());
+    } on FunctionException catch (e) {
+      final det = e.details;
+      final msg = det is Map ? det['error'] as String? : null;
+      throw AppException(msg ?? 'No se pudo consultar el documento (${e.status}).');
+    } catch (e) {
+      throw AppException.desde(e);
+    }
+  }
+
   Map<String, dynamic> _datos(TipoDocumento tipo, String? numero,
           String nombre, String? telefono) =>
       {
