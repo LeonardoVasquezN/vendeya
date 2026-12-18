@@ -8,7 +8,7 @@ import '../models/empresa.dart';
 /// Solo se piden columnas permitidas; jamás `lucode_*`.
 class EmpresaRepository {
   EmpresaRepository([SupabaseClient? cliente])
-      : _db = cliente ?? Supabase.instance.client;
+    : _db = cliente ?? Supabase.instance.client;
 
   final SupabaseClient _db;
 
@@ -25,11 +25,12 @@ class EmpresaRepository {
           .maybeSingle();
       if (perfil == null) {
         throw const AppException(
-            'Tu usuario no tiene una empresa asignada. Contacta al administrador.');
+          'Tu usuario no tiene una empresa asignada. Contacta al administrador.',
+        );
       }
       final fila = await _db
           .from(Tablas.empresas)
-          .select('id, razon_social, nombre_comercial')
+          .select('id, razon_social, nombre_comercial, ruc, direccion')
           .eq('id', perfil['empresa_id'] as String)
           .maybeSingle();
       if (fila == null) {

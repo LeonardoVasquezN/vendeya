@@ -8,6 +8,7 @@ import '../../auth/repositories/auth_repository.dart';
 import '../../empresa/models/empresa.dart';
 import '../../clientes/screens/clientes_screen.dart';
 import '../../empresa/repositories/empresa_repository.dart';
+import '../../impresion/screens/configurar_impresora_screen.dart';
 import '../../productos/screens/productos_screen.dart';
 import '../../ventas/screens/pos_screen.dart';
 import '../widgets/modulo_tile.dart';
@@ -66,12 +67,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       return Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(LucideIcons.circleAlert,
-                              size: 32, color: AppColors.error),
+                          const Icon(
+                            LucideIcons.circleAlert,
+                            size: 32,
+                            color: AppColors.error,
+                          ),
                           const SizedBox(height: 12),
-                          Text(msg,
-                              textAlign: TextAlign.center,
-                              style: tema.textTheme.bodyLarge),
+                          Text(
+                            msg,
+                            textAlign: TextAlign.center,
+                            style: tema.textTheme.bodyLarge,
+                          ),
                           const SizedBox(height: 16),
                           TextButton.icon(
                             onPressed: _reintentar,
@@ -87,13 +93,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Text('Empresa', style: tema.textTheme.bodySmall),
                         const SizedBox(height: 4),
-                        Text(e.nombreVisible,
-                            style: tema.textTheme.headlineMedium),
+                        Text(
+                          e.nombreVisible,
+                          style: tema.textTheme.headlineMedium,
+                        ),
                         if (e.nombreVisible != e.razonSocial) ...[
                           const SizedBox(height: 4),
-                          Text(e.razonSocial,
-                              style: tema.textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.textoSecundario)),
+                          Text(
+                            e.razonSocial,
+                            style: tema.textTheme.bodyMedium?.copyWith(
+                              color: AppColors.textoSecundario,
+                            ),
+                          ),
                         ],
                       ],
                     );
@@ -112,16 +123,29 @@ class _HomeScreenState extends State<HomeScreen> {
                 icono: LucideIcons.package,
                 titulo: 'Productos',
                 descripcion: 'Catálogo y precios',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const ProductosScreen())),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ProductosScreen()),
+                ),
               ),
               const SizedBox(height: 12),
               ModuloTile(
                 icono: LucideIcons.users,
                 titulo: 'Clientes',
                 descripcion: 'Documentos y contacto',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const ClientesScreen())),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ClientesScreen()),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ModuloTile(
+                icono: LucideIcons.printer,
+                titulo: 'Impresora',
+                descripcion: 'Bluetooth y ancho de papel',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ConfigurarImpresoraScreen(),
+                  ),
+                ),
               ),
               const SizedBox(height: 24),
               OutlinedButton.icon(

@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../clientes/models/cliente.dart';
+import '../../empresa/models/empresa.dart';
+import '../../empresa/repositories/empresa_repository.dart';
+import '../../impresion/models/ticket_venta.dart';
 import '../../productos/models/producto.dart';
 import '../../productos/repositories/producto_repository.dart';
 import '../models/item_carrito.dart';
@@ -11,12 +14,18 @@ import '../repositories/venta_repository.dart';
 
 /// Estado y reglas de la pantalla POS (sin lógica de negocio en widgets).
 class VentaController extends ChangeNotifier {
-  VentaController({ProductoRepository? productos, VentaRepository? ventas})
-      : _productosRepo = productos ?? ProductoRepository(),
-        _ventasRepo = ventas ?? VentaRepository();
+  VentaController({
+    ProductoRepository? productos,
+    VentaRepository? ventas,
+    EmpresaRepository? empresas,
+  }) : _productosRepo = productos ?? ProductoRepository(),
+       _ventasRepo = ventas ?? VentaRepository(),
+       _empresasRepo = empresas ?? EmpresaRepository();
 
   final ProductoRepository _productosRepo;
   final VentaRepository _ventasRepo;
+  final EmpresaRepository _empresasRepo;
+  Empresa? _empresa;
 
   // Catálogo
   List<Producto> _productos = [];
@@ -37,6 +46,10 @@ class VentaController extends ChangeNotifier {
   String? errorCobro;
   VentaRegistrada? resultado;
 
+  /// Snapshot para imprimir/reimprimir la venta ya guardada (null si no se
+  /// pudo cargar la empresa).
+  TicketVenta? ticket;
+
   Future<void> iniciar() async {
     cargando = true;
     errorCarga = null;
@@ -46,9 +59,16 @@ class VentaController extends ChangeNotifier {
         _productosRepo.listar(),
         _ventasRepo.comprobantesHabilitados(),
       ]);
+      // La empresa solo sirve para el ticket: su falla no bloquea vender.
+      try {
+        _empresa = await _empresasRepo.obtenerMiEmpresa();
+      } on AppException {
+        _empresa = null;
+      }
       _productos = (r[0] as List<Producto>).where((p) => p.activo).toList()
-        ..sort((a, b) =>
-            a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()));
+        ..sort(
+          (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+        );
       final hab = r[1] as ComprobantesHabilitados;
       if (hab.tipos.isNotEmpty) {
         tiposDisponibles = hab.tipos;
@@ -178,6 +198,7 @@ class VentaController extends ChangeNotifier {
         items: List.of(items),
       );
       _clave = null;
+      _armarTicket();
     } on AppException catch (e) {
       errorCobro = e.mensaje;
       // Error de negocio: se corregirá la venta, la clave ya no aplica.
@@ -185,6 +206,19 @@ class VentaController extends ChangeNotifier {
     }
     procesando = false;
     notifyListeners();
+  }
+
+  void _armarTicket() {
+    final r = resultado, e = _empresa;
+    if (r == null || e == null) return;
+    ticket = TicketVenta.desdeVenta(
+      empresa: e,
+      venta: r,
+      items: items,
+      formaPago: formaPago,
+      cliente: cliente,
+      fecha: DateTime.now(),
+    );
   }
 
   /// Limpia todo para una nueva venta (nueva clave).
@@ -195,6 +229,7 @@ class VentaController extends ChangeNotifier {
     _clave = null;
     errorCobro = null;
     resultado = null;
+    ticket = null;
     notifyListeners();
   }
 }

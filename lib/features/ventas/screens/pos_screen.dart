@@ -73,11 +73,13 @@ class _PosScreenState extends State<PosScreen> {
                 content: const Text('El carrito se perderá.'),
                 actions: [
                   TextButton(
-                      onPressed: () => Navigator.of(c).pop(false),
-                      child: const Text('Seguir')),
+                    onPressed: () => Navigator.of(c).pop(false),
+                    child: const Text('Seguir'),
+                  ),
                   TextButton(
-                      onPressed: () => Navigator.of(c).pop(true),
-                      child: const Text('Descartar')),
+                    onPressed: () => Navigator.of(c).pop(true),
+                    child: const Text('Descartar'),
+                  ),
                 ],
               ),
             );
@@ -99,6 +101,7 @@ class _PosScreenState extends State<PosScreen> {
     if (venta != null) {
       return VentaConfirmada(
         venta: venta,
+        ticket: _ctrl.ticket,
         onNueva: _nueva,
         onSalir: () => Navigator.of(context).pop(),
       );
@@ -132,9 +135,10 @@ class _PosScreenState extends State<PosScreen> {
         // Catálogo completo si: carrito vacío, hay texto o el buscador tiene
         // el foco. Si no, se muestra el carrito.
         Expanded(
-            child: (_ctrl.buscando || _ctrl.items.isEmpty || _enfocado)
-                ? _resultados()
-                : _carrito()),
+          child: (_ctrl.buscando || _ctrl.items.isEmpty || _enfocado)
+              ? _resultados()
+              : _carrito(),
+        ),
         PanelCobro(ctrl: _ctrl),
       ],
     );
@@ -144,10 +148,11 @@ class _PosScreenState extends State<PosScreen> {
     final lista = _ctrl.resultados;
     if (lista.isEmpty) {
       return EstadoMensaje(
-          icono: LucideIcons.packageSearch,
-          mensaje: _ctrl.buscando
-              ? 'No hay productos activos con ese nombre'
-              : 'No tienes productos activos. Créalos en Productos.');
+        icono: LucideIcons.packageSearch,
+        mensaje: _ctrl.buscando
+            ? 'No hay productos activos con ese nombre'
+            : 'No tienes productos activos. Créalos en Productos.',
+      );
     }
     return ListView.builder(
       itemCount: lista.length,
@@ -162,8 +167,9 @@ class _PosScreenState extends State<PosScreen> {
   Widget _carrito() {
     if (_ctrl.items.isEmpty) {
       return const EstadoMensaje(
-          icono: LucideIcons.shoppingCart,
-          mensaje: 'Busca un producto para agregarlo al carrito');
+        icono: LucideIcons.shoppingCart,
+        mensaje: 'Busca un producto para agregarlo al carrito',
+      );
     }
     return ListView.builder(
       itemCount: _ctrl.items.length,
