@@ -10,6 +10,7 @@ import '../../clientes/screens/clientes_screen.dart';
 import '../../empresa/repositories/empresa_repository.dart';
 import '../../impresion/screens/configurar_impresora_screen.dart';
 import '../../productos/screens/productos_screen.dart';
+import '../../ventas/screens/historial_screen.dart';
 import '../../ventas/screens/pos_screen.dart';
 import '../widgets/modulo_tile.dart';
 
@@ -117,6 +118,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 descripcion: 'Cobrar con el POS',
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const PosScreen())),
+              ),
+              const SizedBox(height: 12),
+              ModuloTile(
+                icono: LucideIcons.receipt,
+                titulo: 'Ventas',
+                descripcion: 'Historial, reimpresión y anulaciones',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const HistorialScreen()),
+                ),
               ),
               const SizedBox(height: 12),
               ModuloTile(
