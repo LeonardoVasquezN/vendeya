@@ -13,6 +13,7 @@ class Tablas {
   static const perfiles = 'perfiles';
   static const productos = 'productos';
   static const clientes = 'clientes';
+  static const seriesComprobante = 'series_comprobante';
 }
 
 class AppRadios {

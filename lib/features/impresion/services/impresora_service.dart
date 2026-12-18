@@ -4,7 +4,9 @@ import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/errors/app_exception.dart';
+import '../../caja/models/resumen_caja.dart';
 import '../../clientes/models/cliente.dart';
+import '../../empresa/models/empresa.dart';
 import '../../ventas/models/tipos_venta.dart';
 import '../models/ticket_venta.dart';
 
@@ -175,6 +177,11 @@ class ImpresoraService {
     await _enviar(() => _armarTicket(ticket, a));
   }
 
+  Future<void> imprimirResumenCaja(ResumenCaja resumen, Empresa empresa) async {
+    final a = await ancho();
+    await _enviar(() => _armarResumenCaja(resumen, empresa, a));
+  }
+
   Future<void> imprimirPrueba() async {
     final a = await ancho();
     await _enviar(() => _armarPrueba(a));
@@ -239,6 +246,66 @@ class ImpresoraService {
     n,
     (i) => (i + 1) % 10 == 0 ? '${((i + 1) ~/ 10) % 10}' : '.',
   ).join();
+
+  Future<List<int>> _armarResumenCaja(
+    ResumenCaja r,
+    Empresa e,
+    AnchoPapel a,
+  ) async {
+    final g = await _generador(a);
+    final n = a.columnas;
+    const centro = PosStyles(align: PosAlign.center);
+    final out = <int>[...g.reset()];
+
+    void texto(String s, {PosStyles? estilo}) =>
+        out.addAll(g.text(_limpiar(s), styles: estilo ?? const PosStyles()));
+
+    for (final l in _envolver(e.nombreVisible.toUpperCase(), n)) {
+      texto(l, estilo: centro.copyWith(bold: true));
+    }
+    if (_hay(e.ruc)) texto('RUC: ${e.ruc!.trim()}', estilo: centro);
+    texto('-' * n);
+    texto('RESUMEN DE CAJA', estilo: centro.copyWith(bold: true));
+    texto(_fecha(r.fecha), estilo: centro);
+    texto('Impreso: ${_fecha(DateTime.now())} ${_hora(DateTime.now())}',
+        estilo: centro);
+    texto('-' * n);
+
+    out.addAll(
+      g.text(
+        _limpiar(_dosColumnas('TOTAL', 'S/ ${_monto(r.total)}', n)),
+        styles: const PosStyles(bold: true),
+      ),
+    );
+    texto(_dosColumnas('Ventas:', '${r.cantidadVentas}', n));
+    texto('-' * n);
+
+    texto('FORMA DE PAGO', estilo: const PosStyles(bold: true));
+    for (final p in FormaPago.values) {
+      final monto = r.porPago[p];
+      if (monto != null) texto(_dosColumnas(p.etiqueta, _monto(monto), n));
+    }
+    texto('-' * n);
+
+    texto('COMPROBANTES', estilo: const PosStyles(bold: true));
+    for (final t in TipoComprobante.values) {
+      final c = r.cantidadPorTipo[t];
+      if (c != null) texto(_dosColumnas(t.etiqueta, '$c', n));
+    }
+    if (r.sunatPendientes > 0) {
+      texto(_dosColumnas('SUNAT pendientes', '${r.sunatPendientes}', n));
+    }
+    if (r.sunatConError > 0) {
+      texto(_dosColumnas('SUNAT con error', '${r.sunatConError}', n));
+    }
+    texto(_dosColumnas('Anuladas (no suman)', '${r.anuladas}', n));
+    texto('-' * n);
+
+    out
+      ..addAll(g.feed(3))
+      ..addAll(g.cut());
+    return out;
+  }
 
   Future<List<int>> _armarTicket(TicketVenta t, AnchoPapel a) async {
     final g = await _generador(a);
