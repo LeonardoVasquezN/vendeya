@@ -155,7 +155,7 @@ class _Filtros extends StatelessWidget {
                     isDense: true,
                   ),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('TODOS')),
+                    const DropdownMenuItem(value: null, child: Text('Todos')),
                     for (final t in TipoComprobante.values)
                       DropdownMenuItem(value: t, child: Text(t.valor)),
                   ],

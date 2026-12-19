@@ -223,7 +223,7 @@ Deno.serve(async (req: Request) => {
     .from("ventas")
     .select(
       "id, empresa_id, cliente_id, tipo_comprobante, serie, numero, " +
-        "correlativo_completo, total, estado, estado_sunat, fecha_emision",
+        "correlativo_completo, total, estado, estado_sunat, lucode_respuesta, fecha_emision",
     )
     .eq("id", ventaId)
     .eq("empresa_id", empresaId) // la venta debe ser de SU empresa
@@ -253,6 +253,49 @@ Deno.serve(async (req: Request) => {
         error: `El comprobante ya está ${venta.estado_sunat ?? "sin estado"}`,
       },
       409,
+    );
+  }
+
+  // 4b. Suscripción y límite mensual (antes de llamar a Lucode) ------
+  // Las NOTA_VENTA nunca llegan aquí. Un documento que ya cuenta en el
+  // ciclo (reintento de PENDIENTE/ERROR enviado) no consume otro cupo.
+  const { data: estadoRows, error: errEstado } = await db.rpc(
+    "obtener_estado_suscripcion",
+    { p_empresa_id: empresaId },
+  );
+  const estado = Array.isArray(estadoRows) ? estadoRows[0] : estadoRows;
+  if (errEstado || !estado) {
+    return responder(
+      { ok: false, error: "No se pudo verificar tu plan. Intenta de nuevo." },
+      500,
+    );
+  }
+  if (estado.suscripcion_vencida) {
+    return responder(
+      {
+        ok: false,
+        codigo: "SUSCRIPCION_VENCIDA",
+        error:
+          `Tu suscripción venció el ${estado.plan_vence_el}. Renueva tu plan para emitir comprobantes electrónicos. Puedes seguir vendiendo con Nota de venta.`,
+      },
+      403,
+    );
+  }
+  const httpPrevio = String(venta.lucode_respuesta?.http_status ?? "");
+  const yaContada = venta.estado_sunat === "PENDIENTE" ||
+    (venta.estado_sunat === "ERROR" && !/^4\d\d$/.test(httpPrevio));
+  const cupoDisponible = yaContada
+    ? estado.emitidos_mes <= estado.limite_mes
+    : !estado.limite_alcanzado;
+  if (!cupoDisponible) {
+    return responder(
+      {
+        ok: false,
+        codigo: "LIMITE_ALCANZADO",
+        error:
+          `Alcanzaste el límite de ${estado.limite_mes} comprobantes electrónicos de este mes. Se renueva el ${estado.fecha_renovacion}. Puedes seguir vendiendo con Nota de venta.`,
+      },
+      403,
     );
   }
 

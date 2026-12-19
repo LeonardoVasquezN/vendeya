@@ -95,7 +95,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
             padding: const EdgeInsets.all(16),
             child: CampoBusqueda(
               controlador: _busqueda,
-              hint: 'Buscar por nombre o documento',
+              hint: 'Buscar cliente o DNI/RUC',
               onCambio: (v) => setState(() => _texto = v),
             ),
           ),

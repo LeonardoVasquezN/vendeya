@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../utils/guardia_suscripcion.dart';
+
 /// Error de aplicación con mensaje listo para mostrar al usuario.
 class AppException implements Exception {
   const AppException(this.mensaje);
@@ -25,6 +27,13 @@ class AppException implements Exception {
       return AppException('No se pudo iniciar sesión: ${error.message}');
     }
     if (error is PostgrestException) {
+      if (GuardiaSuscripcion.esErrorDeVencimiento(error.message)) {
+        // La BD bloqueó la escritura: la app vuelve a verificar y bloquea.
+        GuardiaSuscripcion.avisar();
+        return const AppException(
+          'Tu suscripción ha vencido. Renueva tu plan para continuar.',
+        );
+      }
       if (error.code == '42501' || error.code == 'PGRST301') {
         return const AppException('No tienes permiso para ver estos datos.');
       }

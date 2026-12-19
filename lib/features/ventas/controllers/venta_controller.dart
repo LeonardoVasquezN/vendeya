@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../clientes/models/cliente.dart';
 import '../../empresa/models/empresa.dart';
+import '../../empresa/models/estado_suscripcion.dart';
 import '../../empresa/repositories/empresa_repository.dart';
 import '../../impresion/models/ticket_venta.dart';
 import '../../productos/models/producto.dart';
@@ -26,6 +27,10 @@ class VentaController extends ChangeNotifier {
   final VentaRepository _ventasRepo;
   final EmpresaRepository _empresasRepo;
   Empresa? _empresa;
+
+  /// Plan y consumo mensual; null si no se pudo consultar (el servidor
+  /// igual valida al emitir).
+  EstadoSuscripcion? suscripcion;
 
   // Catálogo
   List<Producto> _productos = [];
@@ -65,6 +70,7 @@ class VentaController extends ChangeNotifier {
       } on AppException {
         _empresa = null;
       }
+      await refrescarSuscripcion();
       _productos = (r[0] as List<Producto>).where((p) => p.activo).toList()
         ..sort(
           (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
@@ -80,6 +86,21 @@ class VentaController extends ChangeNotifier {
     cargando = false;
     notifyListeners();
   }
+
+  /// Consulta el plan; una falla no bloquea la venta.
+  Future<void> refrescarSuscripcion() async {
+    final e = _empresa;
+    if (e == null) return;
+    try {
+      suscripcion = await _empresasRepo.obtenerEstadoSuscripcion(e.id);
+    } on AppException {
+      suscripcion = null;
+    }
+  }
+
+  /// Aviso si el comprobante elegido es electrónico y el plan lo bloquea.
+  String? get avisoSuscripcion =>
+      tipo == TipoComprobante.notaVenta ? null : suscripcion?.motivoBloqueo;
 
   // ---- Búsqueda ----
   void buscar(String q) {
@@ -167,6 +188,7 @@ class VentaController extends ChangeNotifier {
   /// Motivo por el que no se puede cobrar (null si es válido).
   String? get motivoBloqueo {
     if (items.isEmpty) return 'Agrega al menos un producto';
+    if (avisoSuscripcion != null) return avisoSuscripcion;
     if (tipo == TipoComprobante.factura &&
         cliente?.tipoDocumento != TipoDocumento.ruc) {
       return 'La factura requiere un cliente con RUC';
@@ -199,6 +221,7 @@ class VentaController extends ChangeNotifier {
       );
       _clave = null;
       _armarTicket();
+      await refrescarSuscripcion();
     } on AppException catch (e) {
       errorCobro = e.mensaje;
       // Error de negocio: se corregirá la venta, la clave ya no aplica.

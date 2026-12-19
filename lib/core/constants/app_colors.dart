@@ -11,4 +11,6 @@ class AppColors {
   static const textoSecundario = Color(0xFF64748B);
   static const borde = Color(0xFFE2E8F0);
   static const error = Color(0xFFDC2626);
+  static const exito = Color(0xFF16A34A);
+  static const advertencia = Color(0xFFD97706);
 }

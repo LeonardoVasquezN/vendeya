@@ -12,6 +12,7 @@ class ModuloTile extends StatelessWidget {
     required this.titulo,
     required this.descripcion,
     required this.onTap,
+    this.destacado = false,
   });
 
   final IconData icono;
@@ -19,14 +20,19 @@ class ModuloTile extends StatelessWidget {
   final String descripcion;
   final VoidCallback onTap;
 
+  /// CTA principal: fondo azul sólido y contenido en blanco.
+  final bool destacado;
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context).textTheme;
+    final colorTexto = destacado ? Colors.white : null;
     return Material(
-      color: AppColors.fondo,
+      color: destacado ? AppColors.primario : AppColors.fondo,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadios.tarjeta),
-        side: const BorderSide(color: AppColors.borde),
+        side: BorderSide(
+            color: destacado ? AppColors.primario : AppColors.borde),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -35,19 +41,24 @@ class ModuloTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           child: Row(
             children: [
-              Icon(icono, size: 24, color: AppColors.primario),
+              Icon(icono,
+                  size: 24, color: destacado ? Colors.white : AppColors.primario),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(titulo, style: tema.titleMedium),
-                    Text(descripcion, style: tema.bodySmall),
+                    Text(titulo,
+                        style: tema.titleMedium?.copyWith(color: colorTexto)),
+                    Text(descripcion,
+                        style: tema.bodySmall?.copyWith(
+                            color: destacado ? Colors.white70 : null)),
                   ],
                 ),
               ),
-              const Icon(LucideIcons.chevronRight,
-                  size: 18, color: AppColors.textoSecundario),
+              Icon(LucideIcons.chevronRight,
+                  size: 18,
+                  color: destacado ? Colors.white : AppColors.textoSecundario),
             ],
           ),
         ),

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
 import '../models/empresa.dart';
+import '../models/estado_suscripcion.dart';
 import '../models/serie_comprobante.dart';
 
 /// Consulta la empresa del usuario autenticado (perfiles -> empresas).
@@ -84,6 +85,21 @@ class EmpresaRepository {
         for (final f in filas)
           SerieComprobante.desdeMapa(Map<String, dynamic>.from(f)),
       ];
+    } catch (e) {
+      throw AppException.desde(e);
+    }
+  }
+
+  /// Plan y consumo mensual (RPC de solo lectura; valida la empresa en el
+  /// servidor).
+  Future<EstadoSuscripcion> obtenerEstadoSuscripcion(String empresaId) async {
+    try {
+      final r = await _db.rpc(
+        'obtener_estado_suscripcion',
+        params: {'p_empresa_id': empresaId},
+      );
+      final fila = r is List ? r.first : r;
+      return EstadoSuscripcion.desdeMapa(Map<String, dynamic>.from(fila as Map));
     } catch (e) {
       throw AppException.desde(e);
     }

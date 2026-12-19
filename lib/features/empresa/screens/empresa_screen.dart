@@ -5,8 +5,10 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/widgets/estado_mensaje.dart';
 import '../models/empresa.dart';
+import '../models/estado_suscripcion.dart';
 import '../models/serie_comprobante.dart';
 import '../repositories/empresa_repository.dart';
+import '../widgets/tarjeta_plan.dart';
 
 /// Datos de la empresa (editables: razón social, nombre comercial y
 /// dirección) y series de comprobantes en solo lectura.
@@ -26,6 +28,8 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
 
   Empresa? _empresa;
   List<SerieComprobante> _series = const [];
+  EstadoSuscripcion? _suscripcion;
+  String? _errorPlan;
   bool _cargando = true;
   bool _guardando = false;
   bool _huboCambios = false;
@@ -59,11 +63,21 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
     try {
       final e = await _repo.obtenerMiEmpresa();
       final series = await _repo.listarSeries(e.id);
+      // El plan es informativo: si falla no impide editar la empresa.
+      EstadoSuscripcion? plan;
+      String? errorPlan;
+      try {
+        plan = await _repo.obtenerEstadoSuscripcion(e.id);
+      } on AppException catch (ex) {
+        errorPlan = ex.mensaje;
+      }
       if (!mounted) return;
       _rellenar(e);
       setState(() {
         _empresa = e;
         _series = series;
+        _suscripcion = plan;
+        _errorPlan = errorPlan;
         _cargando = false;
       });
     } on AppException catch (e) {
@@ -136,6 +150,8 @@ class _EmpresaScreenState extends State<EmpresaScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          TarjetaPlan(estado: _suscripcion, error: _errorPlan),
+          const SizedBox(height: 24),
           Form(
             key: _form,
             child: Column(

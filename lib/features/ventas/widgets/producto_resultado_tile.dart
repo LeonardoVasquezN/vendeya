@@ -38,16 +38,25 @@ class ProductoResultadoTile extends StatelessWidget {
                   style: tema.titleMedium),
             ),
             const SizedBox(width: 12),
-            if (enCarrito > 0) ...[
-              Text('×$enCarrito',
-                  style: cifras.copyWith(
-                      color: AppColors.primario, fontWeight: FontWeight.w600)),
-              const SizedBox(width: 12),
-            ],
             Text(Formato.moneda(producto.precioVenta),
                 style: tema.titleMedium?.merge(cifras)),
-            const SizedBox(width: 8),
-            const Icon(LucideIcons.plus, size: 20, color: AppColors.primario),
+            const SizedBox(width: 12),
+            Badge(
+              isLabelVisible: enCarrito > 0,
+              label: Text('$enCarrito', style: cifras),
+              backgroundColor: AppColors.primario,
+              textColor: Colors.white,
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFDBEAFE),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(LucideIcons.plus,
+                    size: 22, color: AppColors.primario),
+              ),
+            ),
           ],
         ),
       ),

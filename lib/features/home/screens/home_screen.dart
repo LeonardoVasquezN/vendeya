@@ -7,6 +7,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../auth/repositories/auth_repository.dart';
 import '../../caja/screens/caja_screen.dart';
 import '../../empresa/models/empresa.dart';
+import '../../empresa/models/estado_suscripcion.dart';
 import '../../empresa/screens/empresa_screen.dart';
 import '../../clientes/screens/clientes_screen.dart';
 import '../../empresa/repositories/empresa_repository.dart';
@@ -15,6 +16,7 @@ import '../../productos/screens/productos_screen.dart';
 import '../../ventas/screens/historial_screen.dart';
 import '../../ventas/screens/pos_screen.dart';
 import '../widgets/modulo_tile.dart';
+import '../widgets/resumen_plan.dart';
 
 /// Pantalla provisional: muestra la empresa del usuario y permite salir.
 class HomeScreen extends StatefulWidget {
@@ -27,10 +29,44 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _empresas = EmpresaRepository();
   final _auth = AuthRepository();
-  late Future<Empresa> _futuro = _empresas.obtenerMiEmpresa();
+  late Future<Empresa> _futuro = _cargarEmpresa();
   bool _saliendo = false;
 
-  void _reintentar() => setState(() => _futuro = _empresas.obtenerMiEmpresa());
+  // Plan: informativo; si falla simplemente no se muestra.
+  EstadoSuscripcion? _plan;
+  bool _cargandoPlan = true;
+
+  Future<Empresa> _cargarEmpresa() async {
+    final e = await _empresas.obtenerMiEmpresa();
+    _cargarPlan(e.id);
+    return e;
+  }
+
+  Future<void> _cargarPlan(String empresaId) async {
+    EstadoSuscripcion? plan;
+    try {
+      plan = await _empresas.obtenerEstadoSuscripcion(empresaId);
+    } on AppException {
+      plan = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _plan = plan;
+      _cargandoPlan = false;
+    });
+  }
+
+  void _reintentar() => setState(() {
+        _cargandoPlan = true;
+        _futuro = _cargarEmpresa();
+      });
+
+  Future<void> _abrirEmpresa() async {
+    final cambio = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const EmpresaScreen()),
+    );
+    if (cambio == true && mounted) _reintentar();
+  }
 
   Future<void> _salir() async {
     if (_saliendo) return;
@@ -119,9 +155,24 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                   ),
                 ),
+                // Reserva su alto mientras carga; si falla, se pliega suave.
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  alignment: Alignment.topCenter,
+                  child: _plan != null
+                      ? Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: ResumenPlan(
+                            estado: _plan!,
+                            onTap: _abrirEmpresa,
+                          ),
+                        )
+                      : SizedBox(height: _cargandoPlan ? 44 : 0),
+                ),
                 ModuloTile(
                   icono: LucideIcons.shoppingCart,
                   titulo: 'Nueva venta',
+                  destacado: true,
                   descripcion: 'Cobrar con el POS',
                   onTap: () => Navigator.of(
                     context,
@@ -179,12 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   icono: LucideIcons.building,
                   titulo: 'Mi empresa',
                   descripcion: 'Datos del negocio y series',
-                  onTap: () async {
-                    final cambio = await Navigator.of(context).push<bool>(
-                      MaterialPageRoute(builder: (_) => const EmpresaScreen()),
-                    );
-                    if (cambio == true && mounted) _reintentar();
-                  },
+                  onTap: _abrirEmpresa,
                 ),
                 const SizedBox(height: 24),
                 OutlinedButton.icon(

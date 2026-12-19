@@ -33,6 +33,10 @@ class PanelCobro extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (ctrl.avisoSuscripcion != null) ...[
+            _AvisoPlan(mensaje: ctrl.avisoSuscripcion!),
+            const SizedBox(height: 8),
+          ],
           InkWell(
             onTap: ctrl.procesando ? null : () => _elegirCliente(context),
             borderRadius: BorderRadius.circular(8),
@@ -102,7 +106,9 @@ class PanelCobro extends StatelessWidget {
             const SizedBox(height: 8),
             Text(ctrl.errorCobro!,
                 style: tema.bodySmall?.copyWith(color: AppColors.error)),
-          ] else if (bloqueo != null && ctrl.items.isNotEmpty) ...[
+          ] else if (bloqueo != null &&
+              bloqueo != ctrl.avisoSuscripcion &&
+              ctrl.items.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(bloqueo,
                 style:
@@ -141,6 +147,39 @@ class PanelCobro extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aviso de plan vencido / límite alcanzado (la Nota de venta sigue libre).
+class _AvisoPlan extends StatelessWidget {
+  const _AvisoPlan({required this.mensaje});
+
+  final String mensaje;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.fondo,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.advertencia),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(LucideIcons.triangleAlert,
+              size: 18, color: AppColors.advertencia),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(mensaje,
+                style: tema.bodySmall
+                    ?.copyWith(color: AppColors.textoPrincipal)),
           ),
         ],
       ),
